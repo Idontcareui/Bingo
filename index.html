@@ -89,6 +89,12 @@ function showWinners(w){$("winners").replaceChildren(...w.map(([id,p])=>{const b
   c.forEach((v,i)=>{const e=document.createElement("button");e.disabled=true;e.textContent=i===12?"ฟรี":v;
    if(hit.has(i))e.className="hit";else if(i===12||state.drawn.includes(v))e.className="on";g.append(e)});row.append(g)});
  box.append(t,row);return box}))}
+let pready=false;
+function autoSave(){
+ if(!db||!ready||!pready||!state.drawn.length||!mine.every(valid))return;
+ if(JSON.stringify(players[me]?.cards)===JSON.stringify(mine))return;
+ save("players/"+me,{name:myName(),bingo:players[me]?.bingo||0,cards:mine,saved:state.round});
+}
 function render(){
  const host=!db||state.host===me,d=state.drawn;
  $("ball").textContent=d.length?d[d.length-1]:"–";
@@ -111,7 +117,7 @@ function render(){
  $("who").textContent=list.length?"ผู้เล่น: "+list.map(([,p])=>p.name).join(", "):"";
  const w=list.filter(([id,p])=>p.bingo===state.round&&cardsOf(id).some(c=>wins(c,n=>d.includes(n))));
  $("win").textContent=w.length?"บิงโกแล้ว: "+w.map(([,p])=>p.name).join(", "):"";
- showWinners(w);$("bingo").disabled=!canBingo();
+ showWinners(w);autoSave();$("bingo").disabled=!canBingo();
 }
 async function save(path,data){try{await db.ref("bingo/"+path).set(data);return true}catch(e){$("win").textContent="บันทึกไม่ได้ ตรวจ Rules ใน Firebase แล้วลองใหม่"}}
 async function setState(s){if(busy)return;busy=true;if(db){if(ready)await save("game/state",s)}else{state=s;render()}busy=false}
@@ -148,6 +154,6 @@ $("bingo").onclick=()=>{if(!canBingo())return;
  render();if(!db)return;
  const fail=()=>{$("status").textContent="เชื่อมต่อไม่ได้ ตรวจค่า config และ Rules"};
  db.ref("bingo/game/state").on("value",x=>{const v=x.val()||{};ready=true;state={round:v.round||1,drawn:v.drawn||[],host:v.host||""};render()},fail);
- db.ref("bingo/players").on("value",x=>{players=x.val()||{};render()},fail);
+ db.ref("bingo/players").on("value",x=>{players=x.val()||{};pready=true;render()},fail);
 })();
 </script></body></html>
